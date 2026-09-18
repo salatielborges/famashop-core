@@ -1,0 +1,289 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── TENANT ──────────────────────────────────
+model Tenant {
+  id        String       @id @default(cuid())
+  name      String
+  slug      String       @unique
+  status    TenantStatus @default(ACTIVE)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  users     User[]
+  store     Store?
+  products  Product[]
+  customers Customer[]
+  leads     Lead[]
+  orders    Order[]
+  lives     Live[]
+
+  @@index([slug])
+}
+
+enum TenantStatus {
+  ACTIVE
+  SUSPENDED
+  CANCELLED
+}
+
+// ─── USER ─────────────────────────────────────
+model User {
+  id           String     @id @default(cuid())
+  tenantId     String
+  email        String
+  passwordHash String
+  name         String
+  role         UserRole   @default(SELLER)
+  status       UserStatus @default(ACTIVE)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
+  @@index([email])
+}
+
+enum UserRole {
+  OWNER
+  ADMIN
+  MANAGER
+  SELLER
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+// ─── REFRESH TOKEN ────────────────────────────
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([tokenHash])
+}
+
+// ─── STORE ────────────────────────────────────
+model Store {
+  id          String   @id @default(cuid())
+  tenantId    String   @unique
+  name        String
+  slug        String   @unique
+  description String?
+  logoUrl     String?
+  phone       String?
+  email       String?
+  instagram   String?
+  whatsapp    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([slug])
+}
+
+// ─── PRODUCT ──────────────────────────────────
+model Product {
+  id             String        @id @default(cuid())
+  tenantId       String
+  name           String
+  slug           String
+  description    String?
+  sku            String?
+  price          Decimal       @db.Decimal(10, 2)
+  compareAtPrice Decimal?      @db.Decimal(10, 2)
+  stock          Int           @default(0)
+  status         ProductStatus @default(ACTIVE)
+  images         String[]
+  deletedAt      DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orderItems   OrderItem[]
+  leads        Lead[]
+  liveProducts LiveProduct[]
+
+  @@unique([tenantId, slug])
+  @@index([tenantId])
+  @@index([tenantId, status])
+}
+
+enum ProductStatus {
+  ACTIVE
+  INACTIVE
+  OUT_OF_STOCK
+}
+
+// ─── CUSTOMER ─────────────────────────────────
+model Customer {
+  id        String         @id @default(cuid())
+  tenantId  String
+  name      String
+  phone     String
+  email     String?
+  status    CustomerStatus @default(ACTIVE)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  tenant Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  orders Order[]
+  leads  Lead[]
+
+  @@unique([tenantId, phone])
+  @@index([tenantId])
+  @@index([tenantId, phone])
+}
+
+enum CustomerStatus {
+  ACTIVE
+  INACTIVE
+}
+
+// ─── LIVE ─────────────────────────────────────
+model Live {
+  id          String     @id @default(cuid())
+  tenantId    String
+  title       String
+  description String?
+  slug        String
+  status      LiveStatus @default(SCHEDULED)
+  startedAt   DateTime?
+  endedAt     DateTime?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  tenant   Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  products LiveProduct[]
+  leads    Lead[]
+
+  @@unique([tenantId, slug])
+  @@index([tenantId])
+  @@index([tenantId, status])
+}
+
+enum LiveStatus {
+  SCHEDULED
+  LIVE
+  FINISHED
+  CANCELLED
+}
+
+model LiveProduct {
+  id            String    @id @default(cuid())
+  liveId        String
+  productId     String
+  displayOrder  Int       @default(0)
+  highlightedAt DateTime?
+  detectedByAI  Boolean   @default(false)
+  aiConfidence  Decimal?  @db.Decimal(4, 3)
+  createdAt     DateTime  @default(now())
+
+  live    Live    @relation(fields: [liveId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([liveId, productId])
+  @@index([liveId])
+}
+
+// ─── LEAD ─────────────────────────────────────
+model Lead {
+  id         String     @id @default(cuid())
+  tenantId   String
+  liveId     String?
+  customerId String?
+  productId  String?
+  source     LeadSource @default(LIVE)
+  status     LeadStatus @default(INTERESTED)
+  notes      String?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  live     Live?     @relation(fields: [liveId], references: [id])
+  customer Customer? @relation(fields: [customerId], references: [id])
+  product  Product?  @relation(fields: [productId], references: [id])
+
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([tenantId, liveId])
+}
+
+enum LeadSource {
+  LIVE
+  WHATSAPP
+  INSTAGRAM
+  WEBSITE
+  MANUAL
+}
+
+enum LeadStatus {
+  INTERESTED
+  RESERVED
+  PAID
+  CANCELLED
+}
+
+// ─── ORDER ────────────────────────────────────
+model Order {
+  id         String      @id @default(cuid())
+  tenantId   String
+  customerId String
+  status     OrderStatus @default(PENDING)
+  subtotal   Decimal     @db.Decimal(10, 2)
+  discount   Decimal     @default(0) @db.Decimal(10, 2)
+  shipping   Decimal     @default(0) @db.Decimal(10, 2)
+  total      Decimal     @db.Decimal(10, 2)
+  notes      String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  tenant   Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer Customer    @relation(fields: [customerId], references: [id])
+  items    OrderItem[]
+
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([tenantId, customerId])
+  @@index([tenantId, createdAt])
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PAID
+  CANCELLED
+  COMPLETED
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  productId String
+  quantity  Int
+  unitPrice Decimal @db.Decimal(10, 2)
+  total     Decimal @db.Decimal(10, 2)
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([orderId])
+}
