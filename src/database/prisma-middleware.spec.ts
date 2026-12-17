@@ -81,4 +81,26 @@ describe('Tenant middleware', () => {
 
     expect(capturedArgs.where).not.toHaveProperty('tenantId');
   });
+
+  it('upsert: injects tenantId into where, create, and update', async () => {
+    const getTenantId = () => 'tenant-1';
+    const middleware = buildTenantMiddleware(getTenantId);
+    const params = { model: 'Order', action: 'upsert', args: { where: { id: 'x' }, create: { total: 100 }, update: { total: 200 } } };
+    let captured: any;
+    await middleware(params as any, async (p) => { captured = p; return {}; });
+    expect(captured.args.where.tenantId).toBe('tenant-1');
+    expect(captured.args.create.tenantId).toBe('tenant-1');
+    expect(captured.args.update.tenantId).toBe('tenant-1');
+  });
+
+  it('createMany: injects tenantId into each array element', async () => {
+    const getTenantId = () => 'tenant-2';
+    const middleware = buildTenantMiddleware(getTenantId);
+    const params = { model: 'Order', action: 'createMany', args: { data: [{ total: 10 }, { total: 20 }] } };
+    let captured: any;
+    await middleware(params as any, async (p) => { captured = p; return {}; });
+    expect(Array.isArray(captured.args.data)).toBe(true);
+    expect(captured.args.data[0].tenantId).toBe('tenant-2');
+    expect(captured.args.data[1].tenantId).toBe('tenant-2');
+  });
 });

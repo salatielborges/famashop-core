@@ -19,6 +19,7 @@ export const TENANTED_MODELS = new Set([
   'Order',
   'OrderItem',
   'FinancialTransaction',
+  'User',
 ]);
 
 /** Shape of a middleware params object (aligns with Prisma's QueryMiddlewareParams). */
@@ -43,7 +44,7 @@ type MiddlewareNext = (params: MiddlewareParams) => Promise<unknown>;
 export function buildTenantMiddleware(
   getTenantId: () => string | null | undefined,
 ) {
-  const writeActions = new Set(['create', 'createMany', 'upsert']);
+  const writeActions = new Set(['create']);
   const readUpdateDeleteActions = new Set([
     'findMany',
     'findFirst',
@@ -74,7 +75,16 @@ export function buildTenantMiddleware(
 
     const args = { ...params.args };
 
-    if (writeActions.has(params.action)) {
+    if (params.action === 'upsert') {
+      // Scope the lookup to this tenant
+      args.where  = { ...(args.where  as Record<string, unknown>), tenantId };
+      // Ensure created record belongs to this tenant
+      args.create = { ...(args.create as Record<string, unknown>), tenantId };
+      // Guard against tenantId being changed on update
+      args.update = { ...(args.update as Record<string, unknown>), tenantId };
+    } else if (params.action === 'createMany') {
+      args.data = (args.data as Record<string, unknown>[]).map(item => ({ ...item, tenantId }));
+    } else if (writeActions.has(params.action)) {
       args.data = { ...(args.data as Record<string, unknown>), tenantId };
     } else if (readUpdateDeleteActions.has(params.action)) {
       args.where = { ...(args.where as Record<string, unknown>), tenantId };
