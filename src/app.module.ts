@@ -1,10 +1,12 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { Redis } from 'ioredis';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { RawBodyMiddleware } from './common/middleware/raw-body.middleware';
+import { WebhookSignatureMiddleware } from './common/middleware/webhook-signature.middleware';
 import { PrismaModule } from './database/prisma.module';
 import { HealthModule } from './health/health.module';
 import { TenantModule } from './tenant/tenant.module';
@@ -28,10 +30,16 @@ import { TenantInterceptor } from './tenant/tenant.interceptor';
     AppService,
     { provide: APP_INTERCEPTOR, useClass: TenantInterceptor },
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    {
+      provide: 'REDIS_CLIENT',
+      useFactory: () => new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379'),
+    },
   ],
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
-    consumer.apply(RawBodyMiddleware).forRoutes('/webhooks/*path');
+    consumer
+      .apply(RawBodyMiddleware, WebhookSignatureMiddleware)
+      .forRoutes('/webhooks/*path');
   }
 }
