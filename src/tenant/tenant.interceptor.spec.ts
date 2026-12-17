@@ -134,4 +134,18 @@ describe('TenantInterceptor', () => {
       interceptor.intercept(context, makeCallHandler()),
     ).toThrow(UnauthorizedException);
   });
+
+  it('throws UnauthorizedException when user JWT lacks tenantId claim', () => {
+    jest
+      .spyOn(reflector, 'getAllAndOverride')
+      .mockReturnValue(false as unknown as boolean);
+
+    // User present but tenantId claim is absent (not null — undefined)
+    // A crafted or legacy JWT without the claim must not get super-admin context
+    const context = makeContext({ role: 'OWNER' }); // tenantId deliberately omitted
+
+    expect(() =>
+      interceptor.intercept(context, makeCallHandler()),
+    ).toThrow(UnauthorizedException);
+  });
 });

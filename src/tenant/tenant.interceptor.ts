@@ -54,7 +54,12 @@ export class TenantInterceptor implements NestInterceptor {
       throw new UnauthorizedException('No authenticated user found');
     }
 
-    const tenantId = request.user.tenantId ?? null;
+    const { tenantId } = request.user;
+    if (tenantId === undefined) {
+      // JWT present but tenantId claim missing — reject rather than silently
+      // promoting to super-admin context (null means explicit SUPER_ADMIN)
+      throw new UnauthorizedException('User tenant context is missing');
+    }
 
     return new Observable((subscriber) => {
       void this.tenantContext.run(
