@@ -1,19 +1,37 @@
-import { Module } from '@nestjs/common';
-import { APP_INTERCEPTOR } from '@nestjs/core';
+import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
+import { RawBodyMiddleware } from './common/middleware/raw-body.middleware';
 import { PrismaModule } from './database/prisma.module';
 import { HealthModule } from './health/health.module';
 import { TenantModule } from './tenant/tenant.module';
 import { TenantInterceptor } from './tenant/tenant.interceptor';
 
 @Module({
-  imports: [TenantModule, PrismaModule, HealthModule, AuthModule],
+  imports: [
+    // In-memory throttler (single-instance default).
+    // For production, swap storage to ThrottlerStorageRedisService using
+    // nestjs-throttler-storage-redis and pass the ioredis REDIS_URL config.
+    ThrottlerModule.forRoot([
+      { name: 'global', ttl: 60_000, limit: 100 },
+    ]),
+    TenantModule,
+    PrismaModule,
+    HealthModule,
+    AuthModule,
+  ],
   controllers: [AppController],
   providers: [
     AppService,
     { provide: APP_INTERCEPTOR, useClass: TenantInterceptor },
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
   ],
 })
-export class AppModule {}
+export class AppModule implements NestModule {
+  configure(consumer: MiddlewareConsumer) {
+    consumer.apply(RawBodyMiddleware).forRoutes('/webhooks/*path');
+  }
+}
