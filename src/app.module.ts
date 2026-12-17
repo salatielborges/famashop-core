@@ -8,6 +8,7 @@ import { AuthModule } from './auth/auth.module';
 import { RawBodyMiddleware } from './common/middleware/raw-body.middleware';
 import { WebhookSignatureMiddleware } from './common/middleware/webhook-signature.middleware';
 import { PrismaModule } from './database/prisma.module';
+import { AiModule } from './ai/ai.module';
 import { HealthModule } from './health/health.module';
 import { TenantModule } from './tenant/tenant.module';
 import { TenantInterceptor } from './tenant/tenant.interceptor';
@@ -24,6 +25,7 @@ import { TenantInterceptor } from './tenant/tenant.interceptor';
     PrismaModule,
     HealthModule,
     AuthModule,
+    AiModule,
   ],
   controllers: [AppController],
   providers: [
