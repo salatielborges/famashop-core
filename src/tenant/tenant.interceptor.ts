@@ -29,12 +29,12 @@ export class TenantInterceptor implements NestInterceptor {
         void this.tenantContext.run(
           null,
           () =>
-            new Promise<void>((resolve, reject) => {
+            new Promise<void>((resolve) => {
               next.handle().subscribe({
                 next: (v) => subscriber.next(v),
                 error: (err: unknown) => {
                   subscriber.error(err);
-                  reject(err as Error);
+                  resolve(); // Promise resolves either way; subscriber carries the error
                 },
                 complete: () => {
                   subscriber.complete();
@@ -65,12 +65,12 @@ export class TenantInterceptor implements NestInterceptor {
       void this.tenantContext.run(
         tenantId,
         () =>
-          new Promise<void>((resolve, reject) => {
+          new Promise<void>((resolve) => {
             next.handle().subscribe({
               next: (v) => subscriber.next(v),
               error: (err: unknown) => {
                 subscriber.error(err);
-                reject(err as Error);
+                resolve(); // Promise resolves either way; subscriber carries the error
               },
               complete: () => {
                 subscriber.complete();
