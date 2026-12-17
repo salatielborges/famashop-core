@@ -39,3 +39,9 @@ prisma/migrations/*.sql
 
 # Incremental compile artifacts
 *.tsbuildinfo
+
+# Claude Code / Superpowers (local tooling, not project code)
+.claude/
+.superpowers/
+docs/superpowers/
+CLAUDE.md
