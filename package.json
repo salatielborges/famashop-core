@@ -68,6 +68,11 @@
     "tsconfig-paths": "^4.2.0",
     "typescript": "^5.1.3"
   },
+  "overrides": {
+    "write-file-atomic": {
+      "signal-exit": "3.0.7"
+    }
+  },
   "jest": {
     "moduleFileExtensions": [
       "js",
