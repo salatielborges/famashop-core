@@ -54,7 +54,11 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
-  ) {}
+  ) {
+    if (!process.env.JWT_REFRESH_SECRET) {
+      throw new Error('JWT_REFRESH_SECRET environment variable is required but not set');
+    }
+  }
 
   async register(dto: RegisterDto): Promise<{ user: UserPublic }> {
     const existing = await this.usersService.findByEmail(dto.email);
@@ -156,7 +160,7 @@ export class AuthService {
     });
 
     if (!stored) {
-      throw new UnauthorizedException('Refresh token not found');
+      throw new UnauthorizedException('Invalid refresh token');
     }
 
     // Reuse detection: token was already revoked → revoke entire family
@@ -165,13 +169,13 @@ export class AuthService {
         where: { family: stored.family },
         data: { revokedAt: new Date() },
       });
-      throw new UnauthorizedException('Refresh token reuse detected');
+      throw new UnauthorizedException('Invalid refresh token');
     }
 
     // Expired check
     if (stored.expiresAt < new Date()) {
       await this.prisma.refreshToken.delete({ where: { id: stored.id } });
-      throw new UnauthorizedException('Refresh token expired');
+      throw new UnauthorizedException('Invalid refresh token');
     }
 
     // Revoke old token
