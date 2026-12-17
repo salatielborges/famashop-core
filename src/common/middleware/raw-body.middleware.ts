@@ -14,5 +14,6 @@ export class RawBodyMiddleware implements NestMiddleware {
       req.rawBody = Buffer.concat(chunks);
       next();
     });
+    req.on('error', (err) => next(err));
   }
 }
