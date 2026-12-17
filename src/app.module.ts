@@ -34,7 +34,12 @@ import { TenantInterceptor } from './tenant/tenant.interceptor';
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     {
       provide: 'REDIS_CLIENT',
-      useFactory: () => new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379'),
+      useFactory: () =>
+        new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379', {
+          lazyConnect: true,
+          // Stop retrying after 3 attempts so dev runs without Redis don't spam logs
+          retryStrategy: (times: number) => (times < 3 ? Math.min(times * 200, 1000) : null),
+        }),
     },
   ],
 })
