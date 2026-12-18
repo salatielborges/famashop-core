@@ -1,4 +1,4 @@
-import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule, RequestMethod } from '@nestjs/common';
 import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { Redis } from 'ioredis';
@@ -10,6 +10,9 @@ import { WebhookSignatureMiddleware } from './common/middleware/webhook-signatur
 import { PrismaModule } from './database/prisma.module';
 import { AiModule } from './ai/ai.module';
 import { HealthModule } from './health/health.module';
+import { InventoryModule } from './inventory/inventory.module';
+import { ProductsModule } from './products/products.module';
+import { WhatsappModule } from './whatsapp/whatsapp.module';
 import { TenantModule } from './tenant/tenant.module';
 import { TenantInterceptor } from './tenant/tenant.interceptor';
 
@@ -26,6 +29,9 @@ import { TenantInterceptor } from './tenant/tenant.interceptor';
     HealthModule,
     AuthModule,
     AiModule,
+    ProductsModule,
+    InventoryModule,
+    WhatsappModule,
   ],
   controllers: [AppController],
   providers: [
@@ -45,8 +51,10 @@ import { TenantInterceptor } from './tenant/tenant.interceptor';
 })
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
+    // Signature verification only applies to POST — Meta's GET verification probe
+    // does not send x-hub-signature-256, so restricting to POST is correct.
     consumer
       .apply(RawBodyMiddleware, WebhookSignatureMiddleware)
-      .forRoutes('/webhooks/*path');
+      .forRoutes({ path: '/webhooks/*path', method: RequestMethod.POST });
   }
 }
